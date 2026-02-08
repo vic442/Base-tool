@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+
+/**
+ * @title BaseMultiSender
+ * @dev A utility tool to batch distribute ETH and Tokens on Base.
+ */
+contract BaseMultiSender is ReentrancyGuard {
+    
+    event EthDistributed(address indexed sender, uint256 totalAmount, uint256 recipientsCount);
+    event TokenDistributed(address indexed token, address indexed sender, uint256 totalAmount);
+
+    /**
+     * @notice Distribute ETH to multiple addresses in one go.
+     */
+    function distributeEth(address[] calldata recipients, uint256[] calldata values) external payable nonReentrant {
+        require(recipients.length == values.length, "Mismatched input lengths");
+        
+        for (uint256 i = 0; i < recipients.length; i++) {
+            payable(recipients[i]).transfer(values[i]);
+        }
+
+        emit EthDistributed(msg.sender, msg.value, recipients.length);
+    }
+
+    /**
+     * @notice Distribute ERC-20 tokens to multiple addresses.
+     * @dev User must 'Approve' this contract to spend tokens first.
+     */
+    function distributeToken(address tokenAddr, address[] calldata recipients, uint256[] calldata values) external nonReentrant {
+        require(recipients.length == values.length, "Mismatched input lengths");
+        IERC20 token = IERC20(tokenAddr);
+
+        for (uint256 i = 0; i < recipients.length; i++) {
+            require(token.transferFrom(msg.sender, recipients[i], values[i]), "Transfer failed");
+        }
+
+        emit TokenDistributed(tokenAddr, msg.sender, recipients.length);
+    }
+}
